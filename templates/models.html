@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Product Model Management{% endblock %}
+{% block page_class %}list-page{% endblock %}
+{% block content %}
+<h1>Product Model Management</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">
+        Back to Inventory
+    </a>
+
+    <a class="button" href="{{ url_for('model_create_page') }}">
+        Add Product Model
+    </a>
+
+    <div class="table-panel" role="region" aria-label="Product Model Management table" tabindex="0">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Model ID</th>
+                <th>Manufacturer</th>
+                <th>Model Name</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for model in models %}
+
+            <tr>
+
+                <td>{{ model.model_id }}</td>
+                <td>{{ model.manufacturer_name }}</td>
+                <td>{{ model.model_name }}</td>
+                <td>{{ model.category }}</td>
+                <td>{{ model.description or '' }}</td>
+
+                <td>
+                    <span class="status-badge" data-status="{{ 'Active' if model.is_active else 'Inactive' }}">{% if model.is_active %}
+                        Active
+                    {% else %}
+                        Inactive
+                    {% endif %}</span>
+                </td>
+
+                <td>
+                    <a href="{{ url_for(
+                        'model_edit_page',
+                        model_id=model.model_id
+                    ) }}">
+                        Edit
+                    </a>
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+{% endblock %}

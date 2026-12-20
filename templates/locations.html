@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Location Management{% endblock %}
+{% block page_class %}list-page{% endblock %}
+{% block content %}
+<h1>Location Management</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">
+        Back to Inventory
+    </a>
+
+    <a class="button" href="{{ url_for('location_create_page') }}">
+        Add Location
+    </a>
+
+    <div class="table-panel" role="region" aria-label="Location Management table" tabindex="0">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Location ID</th>
+                <th>Name</th>
+                <th>Code</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for location in locations %}
+
+            <tr>
+
+                <td>{{ location.location_id }}</td>
+                <td>{{ location.location_name }}</td>
+                <td>{{ location.location_code }}</td>
+                <td>{{ location.location_type }}</td>
+
+                <td>
+                    <span class="status-badge" data-status="{{ 'Active' if location.is_active else 'Inactive' }}">{% if location.is_active %}
+                        Active
+                    {% else %}
+                        Inactive
+                    {% endif %}</span>
+                </td>
+
+                <td>
+                    <a href="{{ url_for(
+                        'location_edit_page',
+                        location_id=location.location_id
+                    ) }}">
+                        Edit
+                    </a>
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+{% endblock %}

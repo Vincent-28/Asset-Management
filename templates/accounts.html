@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Account Management{% endblock %}
+{% block page_class %}list-page{% endblock %}
+{% block content %}
+<h1>Account Management</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">
+        Back to Inventory
+    </a>
+
+    <a class="button" href="{{ url_for('account_create_page') }}">
+        Add Account
+    </a>
+
+    <div class="table-panel" role="region" aria-label="Account Management table" tabindex="0">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Account ID</th>
+                <th>Login Email</th>
+                <th>Linked Person</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for account in accounts %}
+
+            <tr>
+
+                <td>{{ account.account_id }}</td>
+                <td>{{ account.login_email }}</td>
+
+                <td>
+                    {% if account.person_id %}
+                        {{ account.first_name }}
+                        {{ account.last_name }}
+                    {% else %}
+                        None
+                    {% endif %}
+                </td>
+
+                <td>{{ account.role }}</td>
+
+                <td>
+                    <span class="status-badge" data-status="{{ 'Active' if account.is_active else 'Inactive' }}">{% if account.is_active %}
+                        Active
+                    {% else %}
+                        Inactive
+                    {% endif %}</span>
+                </td>
+
+                <td>
+                    <a href="{{ url_for(
+                        'account_edit_page',
+                        account_id=account.account_id
+                    ) }}">
+                        Edit
+                    </a>
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+{% endblock %}

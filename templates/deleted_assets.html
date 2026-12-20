@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Deleted Assets{% endblock %}
+{% block page_class %}list-page{% endblock %}
+{% block content %}
+<h1>Deleted Assets</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">Back to Inventory</a>
+
+    {% if assets %}
+
+    <div class="table-panel" role="region" aria-label="Deleted Assets table" tabindex="0">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Asset ID</th>
+                <th>Asset Name</th>
+                <th>Asset Tag</th>
+                <th>Manufacturer</th>
+                <th>Model</th>
+                <th>Status</th>
+                <th>Deleted At (UTC)</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for asset in assets %}
+
+            <tr>
+
+                <td>{{ asset.asset_id }}</td>
+                <td>{{ asset.asset_name }}</td>
+                <td>{{ asset.asset_tag }}</td>
+                <td>{{ asset.manufacturer_name }}</td>
+                <td>{{ asset.model_name }}</td>
+                <td><span class="status-badge" data-status="{{ asset.status }}">{{ asset.status }}</span></td>
+                <td>{{ asset.deleted_at }}</td>
+
+                <td>
+
+                    <a href="{{ url_for('asset_deletion_page',
+                                        asset_id=asset.asset_id,
+                                        action='restore') }}">
+                        Restore
+                    </a>
+
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+
+    {% else %}
+
+        <p class="empty-state">There are no deleted assets.</p>
+
+    {% endif %}
+{% endblock %}

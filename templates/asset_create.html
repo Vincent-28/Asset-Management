@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Add Asset{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+<h1>Add New Asset</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">Back to Inventory</a>
+
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="assetForm">
+
+        <input type="hidden" id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="asset_name">Asset Name:</label>
+        <input id="asset_name" type="text" name="asset_name" required>
+        </div>
+
+        <div class="field">
+        <label for="asset_tag">Asset Tag:</label>
+        <input id="asset_tag" type="text" name="asset_tag" required>
+        </div>
+
+        <div class="field">
+        <label for="serial_number">Serial Number:</label>
+        <input id="serial_number" type="text" name="serial_number">
+        </div>
+
+        <div class="field">
+        <label for="model_id">Product Model:</label>
+        <select id="model_id" name="model_id" required>
+            <option value="">Select a model</option>
+
+            {% for model in models %}
+            <option value="{{ model.model_id }}">
+                {{ model.manufacturer_name }}
+                {{ model.model_name }}
+            </option>
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="location_id">Location:</label>
+        <select id="location_id" name="location_id">
+            <option value="">No location</option>
+
+            {% for location in locations %}
+            <option value="{{ location.location_id }}">
+                {{ location.location_name }}
+                ({{ location.location_code }})
+            </option>
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="status">Status:</label>
+        <select id="status" name="status" required>
+
+            {% for status in statuses %}
+            <option value="{{ status }}">
+                {{ status }}
+            </option>
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="purchase_date">Purchase Date:</label>
+        <input id="purchase_date" type="date" name="purchase_date">
+        </div>
+
+        <div class="field">
+        <label for="purchase_cost_cents">Purchase Cost (USD cents):</label>
+        <input id="purchase_cost_cents" type="number"
+               name="purchase_cost_cents"
+               min="0"
+               max="9007199254740991"
+               step="1">
+        </div>
+
+        <div class="field">
+        <label for="warranty_expiration_date">Warranty Expiration:</label>
+        <input id="warranty_expiration_date" type="date" name="warranty_expiration_date">
+        </div>
+
+        <div class="field">
+        <label for="retired_date">Retirement Date:</label>
+        <input id="retired_date" type="date" name="retired_date">
+        </div>
+
+        <div class="field field-wide">
+        <label for="notes">Notes:</label>
+        <textarea id="notes" name="notes"></textarea>
+        </div>
+
+        <button type="submit">Preview and Add Asset</button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("assetForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.model_id = Number(data.model_id);
+
+            data.location_id = data.location_id
+                ? Number(data.location_id)
+                : null;
+
+            data.purchase_cost_cents =
+                data.purchase_cost_cents !== ""
+                ? Number(data.purchase_cost_cents)
+                : null;
+
+            const model = form.elements.model_id;
+            const location = form.elements.location_id;
+
+            const preview = `
+Confirm New Asset
+
+Name: ${data.asset_name}
+Tag: ${data.asset_tag}
+Serial: ${data.serial_number || "None"}
+Model: ${model.options[model.selectedIndex].text.trim()}
+Location: ${location.options[location.selectedIndex].text.trim()}
+Status: ${data.status}
+Purchase Date: ${data.purchase_date || "None"}
+Cost (cents): ${data.purchase_cost_cents ?? "None"}
+Warranty: ${data.warranty_expiration_date || "None"}
+Retirement Date: ${data.retired_date || "None"}
+Notes: ${data.notes || "None"}
+
+Save this asset to the database?
+            `;
+
+            if (!confirm(preview)) {
+                return;
+            }
+
+            const button = form.querySelector("button");
+
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(
+                    "{{ url_for('api.add_asset') }}",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken":
+                                document.getElementById("csrf_token").value
+                        },
+
+                        body: JSON.stringify(data)
+                    }
+                );
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Asset created successfully!");
+
+                    window.location.href = "{{ url_for('asset_list_page') }}";
+
+                } else {
+
+                    error.textContent = result.error;
+
+                }
+
+            } catch (err) {
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}

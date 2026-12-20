@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}Account Management{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+{% if account %}
+        <h1>Edit Account</h1>
+    {% else %}
+        <h1>Add Account</h1>
+    {% endif %}
+
+    <a class="back-link" href="{{ url_for('accounts_page') }}">
+        Back to Accounts
+    </a>
+
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="accountForm"
+          data-method="{{ 'PATCH' if account else 'POST' }}"
+          data-original-role="{{ account.role if account else '' }}"
+          data-api-url="{{ url_for(
+              'api.edit_account',
+              account_id=account.account_id
+          ) if account else url_for('api.add_account') }}"
+          data-home-url="{{ url_for('accounts_page') }}">
+
+        <input type="hidden"
+               id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="login_email">Login Email:</label>
+
+        <input id="login_email" type="email"
+               name="login_email"
+               value="{{ account.login_email if account else '' }}"
+               required>
+
+        </div>
+
+        <div class="field">
+        <label for="password">Password:</label>
+
+        <input id="password" type="password"
+               name="password"
+               autocomplete="new-password"
+               aria-describedby="password-help"
+               minlength="12"
+               maxlength="256"
+               {% if not account %}required{% endif %}>
+
+        <small id="password-help">
+            {% if account %}
+                Leave blank to keep the existing password.
+            {% else %}
+                Password must contain at least 12 characters.
+            {% endif %}
+        </small>
+        </div>
+
+        <div class="field">
+        <label for="person_id">Linked Person:</label>
+
+        <select id="person_id" name="person_id">
+
+            <option value="">None</option>
+
+            {% for person in people %}
+
+            <option value="{{ person.person_id }}"
+
+                {% if account and
+                      account.person_id == person.person_id %}
+                    selected
+                {% endif %}>
+
+                {{ person.first_name }}
+                {{ person.last_name }}
+
+                {% if person.department %}
+                    - {{ person.department }}
+                {% endif %}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+        </div>
+
+        <div class="field">
+        <label for="role">Role:</label>
+
+        <select id="role" name="role">
+
+            {% for role in roles %}
+
+            <option value="{{ role }}"
+
+                {% if account and account.role == role %}
+                    selected
+                {% elif not account and role == 'ReadOnly' %}
+                    selected
+                {% endif %}>
+
+                {{ role }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+        </div>
+
+        <div class="field">
+        <label for="is_active">Status:</label>
+
+        <select id="is_active" name="is_active">
+
+            <option value="1"
+                {% if not account or account.is_active == 1 %}
+                    selected
+                {% endif %}>
+                Active
+            </option>
+
+            <option value="0"
+                {% if account and account.is_active == 0 %}
+                    selected
+                {% endif %}>
+                Inactive
+            </option>
+
+        </select>
+
+        </div>
+
+        <p>
+            Inactive accounts cannot sign in.
+            The last active administrator cannot be
+            deactivated or demoted.
+        </p>
+
+        <button type="submit">
+            Preview and Save
+        </button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+
+        const form = document.getElementById("accountForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.is_active = Number(data.is_active);
+
+            data.person_id = data.person_id
+                ? Number(data.person_id)
+                : null;
+
+            if (!data.password) {
+                delete data.password;
+            }
+
+            if (
+                form.dataset.method === "PATCH" &&
+                data.role !== form.dataset.originalRole
+            ) {
+
+                const confirmed = confirm(
+                    "Change account role from " +
+                    form.dataset.originalRole +
+                    " to " + data.role + "?"
+                );
+
+                if (!confirmed) {
+                    return;
+                }
+
+                data.confirm_role_change = true;
+            }
+
+            const personSelect = form.elements.person_id;
+
+            const personName = personSelect.options[
+                personSelect.selectedIndex
+            ].text.trim();
+
+            const preview = `
+Confirm Account Information
+
+Login Email: ${data.login_email}
+Linked Person: ${personName}
+Role: ${data.role}
+Status: ${data.is_active === 1 ? "Active" : "Inactive"}
+Password: ${data.password ? "New password provided" : "Unchanged"}
+
+Save this information?
+            `;
+
+            if (!confirm(preview)) {
+                return;
+            }
+
+            const button = form.querySelector("button");
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(
+                    form.dataset.apiUrl,
+                    {
+                        method: form.dataset.method,
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken":
+                                document.getElementById("csrf_token").value
+                        },
+
+                        body: JSON.stringify(data)
+                    }
+                );
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Account saved successfully!");
+
+                    window.location.href = form.dataset.homeUrl;
+
+                } else {
+
+                    error.textContent =
+                        result.error || "Unable to save account.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+
+{% endblock %}

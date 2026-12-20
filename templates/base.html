@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>{% block title %}IT Asset Management{% endblock %}</title>
+    <script>
+        try {
+            document.documentElement.dataset.navigation =
+                localStorage.getItem('asset-navigation') === 'expanded' ? 'expanded' : 'collapsed';
+        } catch (error) {
+            document.documentElement.dataset.navigation = 'collapsed';
+        }
+    </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v=3) }}">
+    <script src="{{ url_for('static', filename='js/layout.js', v=2) }}" defer></script>
+</head>
+<body class="{% block page_class %}{% endblock %}">
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand">
+                {% if g.account %}
+                <button class="brand-mark navigation-toggle" id="navigation-toggle" type="button" aria-controls="navigation-column" aria-expanded="false" aria-label="Expand navigation">
+                    <svg class="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false">
+                        <rect x="2.5" y="3.5" width="19" height="17" rx="2.5"/>
+                        <path d="M9 4v16"/>
+                    </svg>
+                {% else %}
+                <span class="brand-mark" aria-hidden="true">
+                {% endif %}
+                    <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false">
+                        <rect x="3" y="3" width="18" height="13" rx="2"/>
+                        <path d="M8 21h8M12 16v5M7 7h10M7 11h5"/>
+                    </svg>
+                {% if g.account %}</button>{% else %}</span>{% endif %}
+                <a class="brand-name" href="{{ url_for('home') }}" aria-label="IT Asset Management home">IT Asset Management<span class="brand-caption">Equipment &amp; operations</span></a>
+            </div>
+            {% if g.account %}
+            <div class="account-area">
+                <div class="account-details">
+                    <span class="account-label">Signed in as</span>
+                    <span class="account-email">{{ g.account.login_email }}</span>
+                </div>
+                <span class="role-badge">{{ g.account.role }}</span>
+                <form class="signout-form" method="POST" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="button-secondary" type="submit">Sign Out</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </header>
+    <div class="workspace{% if g.account %} has-navigation{% endif %}">
+    <main id="main-content" class="page-content" tabindex="-1">
+        {% block content %}{% endblock %}
+    </main>
+    {% if g.account %}{% include '_navigation.html' %}{% endif %}
+    </div>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

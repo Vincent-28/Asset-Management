@@ -1,0 +1,75 @@
+{
+  "Person": {
+    "person_id": "person_id",
+    "first_name": "person_first_name",
+    "last_name": "person_last_name",
+    "email": "person_email",
+    "phone": "person_phone",
+    "department": "person_department",
+    "is_active": "person_is_active",
+    "created_at": "person_created_at",
+    "updated_at": "person_updated_at"
+  },
+  "ProductModel": {
+    "model_id": "product_model_id",
+    "manufacturer_name": "product_model_manufacturer_name",
+    "model_name": "product_model_name",
+    "category": "product_model_category",
+    "description": "product_model_description",
+    "is_active": "product_model_is_active",
+    "created_at": "product_model_created_at",
+    "updated_at": "product_model_updated_at"
+  },
+  "Location": {
+    "location_id": "location_id",
+    "location_name": "location_name",
+    "location_code": "location_code",
+    "location_type": "location_type",
+    "is_active": "location_is_active",
+    "created_at": "location_created_at",
+    "updated_at": "location_updated_at"
+  },
+  "AppAccount": {
+    "account_id": "app_account_id",
+    "person_id": "person_id",
+    "login_email": "app_account_login_email",
+    "password_hash": "app_account_password_hash",
+    "role": "app_account_role",
+    "is_active": "app_account_is_active",
+    "created_at": "app_account_created_at",
+    "updated_at": "app_account_updated_at"
+  },
+  "Asset": {
+    "asset_id": "asset_id",
+    "model_id": "product_model_id",
+    "location_id": "location_id",
+    "asset_name": "asset_name",
+    "asset_tag": "asset_tag",
+    "serial_number": "asset_serial_number",
+    "status": "asset_status",
+    "purchase_date": "asset_purchase_date",
+    "purchase_cost_cents": "asset_purchase_cost_cents",
+    "warranty_expiration_date": "asset_warranty_expiration_date",
+    "retired_date": "asset_retired_date",
+    "notes": "asset_notes",
+    "deleted_at": "asset_deleted_at",
+    "deleted_by_account_id": "app_account_id",
+    "created_at": "asset_created_at",
+    "updated_at": "asset_updated_at",
+    "row_version": "asset_row_version"
+  },
+  "AssetAssignment": {
+    "assignment_id": "asset_assignment_id",
+    "asset_id": "asset_id",
+    "person_id": "person_id",
+    "assigned_by_account_id": "app_account_id",
+    "assigned_location_id": "location_id",
+    "assigned_at": "asset_assignment_assigned_at",
+    "returned_at": "asset_assignment_returned_at",
+    "end_reason": "asset_assignment_end_reason",
+    "condition_out": "asset_assignment_condition_out",
+    "condition_in": "asset_assignment_condition_in",
+    "notes": "asset_assignment_notes",
+    "created_at": "asset_assignment_created_at"
+  }
+}

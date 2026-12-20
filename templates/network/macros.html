@@ -1,0 +1,36 @@
+{% macro field_value(field, row, link=true) -%}
+    {% set value = row.get(field.name) %}
+    {% if value is none or value == '' %}<span class="network-unset">Not recorded</span>
+    {% elif field.ref %}
+        {% set label = row.get(field.name ~ '_label') or value %}
+        {% if link and field.ref in catalog %}<a class="network-reference" href="{{ url_for('network.detail', kind=field.ref, record_id=value) }}">{{ label }}</a>
+        {% elif link and field.ref == 'assets' %}<a class="network-reference" href="{{ url_for('asset_details_page', asset_id=value) }}">{{ label }}</a>
+        {% else %}{{ label }}{% endif %}
+    {% elif field.type == 'checkbox' %}{{ 'Yes' if value in [true, 1, '1', 'true', 'on'] else 'No' }}
+    {% elif field.name in ['status', 'assignment', 'security', 'action', 'role'] %}<span class="network-badge" data-status="{{ value }}">{{ value }}</span>
+    {% elif field.type in ['ip', 'cidr', 'mac'] or field.name in ['hostname', 'address', 'cidr', 'mac_address', 'management_ip', 'dns_name'] %}<span class="network-mono">{{ value }}</span>
+    {% elif field.type == 'textarea' %}<span class="network-multiline">{{ value }}</span>
+    {% else %}{{ value }}{% endif %}
+{%- endmacro %}
+
+{% macro record_table(kind, spec, rows, compact=false) -%}
+<div class="table-panel network-table" role="region" aria-label="{{ spec.title }}" tabindex="0">
+    <table>
+        <thead><tr>
+            {% for column in spec.columns %}
+            {% set field = spec.fields | selectattr('name', 'equalto', column) | first %}
+            <th scope="col">{{ field.label if field else column|replace('_', ' ')|title }}</th>
+            {% endfor %}
+            <th scope="col"><span class="network-sr-only">Record actions</span></th>
+        </tr></thead>
+        <tbody>{% for row in rows %}<tr>
+            {% for column in spec.columns %}
+            {% set field = spec.fields | selectattr('name', 'equalto', column) | first %}
+            <td>{% if loop.first %}<a class="network-record-link" href="{{ url_for('network.detail', kind=kind, record_id=row.id) }}">{{ row.get(column ~ '_label') or row.get(column) or row.label }}</a>
+                {% elif field %}{{ field_value(field, row) }}{% else %}{{ row.get(column) if row.get(column) is not none else '—' }}{% endif %}</td>
+            {% endfor %}
+            <td><a href="{{ url_for('network.detail', kind=kind, record_id=row.id) }}" aria-label="View {{ row.label }}">View <span aria-hidden="true">→</span></a></td>
+        </tr>{% endfor %}</tbody>
+    </table>
+</div>
+{%- endmacro %}

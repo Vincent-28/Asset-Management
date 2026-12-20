@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Reports | IT Asset Management{% endblock %}
+{% block page_class %}reports-page{% endblock %}
+{% block content %}
+{% macro money(cents) -%}
+{% if cents is none %}Not recorded{% else %}${{ '{:,.2f}'.format(cents / 100) }}{% endif %}
+{%- endmacro %}
+{% macro select_options(key, label, options) %}
+<div class="field"><label for="{{ key }}">{{ label }}</label>
+<select name="{{ key }}" id="{{ key }}"><option value="">All</option>
+{% for value, name in options %}<option value="{{ value }}" {% if request.args.get(key, '') == value|string %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% macro dates(key, label, default='') %}
+<div class="field"><label for="{{ key }}">{{ label }}</label><input type="date" name="{{ key }}" id="{{ key }}" value="{{ request.args.get(key, default) }}"></div>
+{% endmacro %}
+<div class="page-heading"><div><p class="eyebrow">EXPLORE YOUR DATA</p><h1>Reports</h1>
+<p class="page-description">Choose a report, set your criteria, and select Run Report to see the results.</p></div></div>
+<nav class="report-tabs" aria-label="Report types">
+{% for value,label in [('inventory','Inventory Summary'),('assignments','Assignment History'),('retired','Retirement Review'),('warranty','Warranty Expiration'),('quality','Data Quality')] %}
+<a href="{{ url_for('reports_page', report=value) }}" {% if selected == value %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>
+<h2>{{ {'inventory':'Inventory Summary','assignments':'Assignment History','retired':'Retirement / Deletion Review','warranty':'Warranty Expiration','quality':'Data Quality Checks'}[selected] }}</h2>
+<form class="data-form" method="GET" action="{{ url_for('reports_page') }}">
+<input type="hidden" name="report" value="{{ selected }}">
+<input type="hidden" name="run" value="1">
+{% if selected == 'inventory' %}
+<div class="field"><label for="category">Category</label><select id="category" name="category"><option value="">All</option>{% for v in categories %}<option {% if request.args.get('category') == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+<div class="field"><label for="status">Lifecycle status</label><select id="status" name="status"><option value="">All</option>{% for v in statuses %}<option {% if request.args.get('status') == v %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+<div class="field"><label for="location_id">Location</label><select id="location_id" name="location_id"><option value="">All</option>{% for v in locations %}<option value="{{ v.location_id }}" {% if request.args.get('location_id') == v.location_id|string %}selected{% endif %}>{{ v.location_name }}</option>{% endfor %}</select></div>
+{% elif selected == 'assignments' %}
+<div class="field"><label for="person_id">Person</label><select id="person_id" name="person_id"><option value="">All</option>{% for v in people %}<option value="{{ v.person_id }}" {% if request.args.get('person_id') == v.person_id|string %}selected{% endif %}>{{ v.first_name }} {{ v.last_name }}</option>{% endfor %}</select></div>
+<div class="field"><label for="asset_id">Asset</label><select id="asset_id" name="asset_id"><option value="">All</option>{% for v in assets %}<option value="{{ v.asset_id }}" {% if request.args.get('asset_id') == v.asset_id|string %}selected{% endif %}>{{ v.asset_name }}{% if v.deleted_at %} (Deleted){% endif %}</option>{% endfor %}</select></div>
+<div class="field"><label for="department">Department (exact name)</label><input id="department" name="department" maxlength="200" value="{{ request.args.get('department','') }}"></div>
+{{ select_options('state','Assignment state',[('current','Current'),('closed','Closed')]) }}
+{{ dates('start','Issue date from') }}{{ dates('end','Issue date through') }}
+{% elif selected == 'retired' %}
+{{ dates('cutoff','Retired on or before') }}
+<p>Review only. An open assignment blocks deletion. Actual deletion is performed separately from this report.</p>
+{% elif selected == 'warranty' %}
+{{ dates('start','Warranty expires from', warranty_start) }}{{ dates('end','Warranty expires through', warranty_end) }}
+<p>Defaults to today through 90 days from today (UTC). Clear a date to remove that bound.</p>
+{% else %}
+{{ select_options('kind','Check type',[('Required','Required fields'),('Domain','Allowed values'),('Reference','Foreign keys'),('History','History rules')]) }}
+{% endif %}
+<div class="field field-wide"><button type="submit">Run Report</button> <a class="button button-secondary" href="{{ url_for('reports_page', report=selected) }}">Reset</a></div>
+</form>
+{% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
+{% if report is not none %}
+{% if selected == 'inventory' %}
+<h2>Summary</h2>
+<div class="record-details">
+<p><strong>Total assets:</strong> {{ report.summary.asset_count }}</p>
+<p><strong>Assigned:</strong> {{ report.summary.assigned_count }} &nbsp; <strong>Unassigned:</strong> {{ report.summary.unassigned_count }}</p>
+<p><strong>Known purchase cost total:</strong> {{ money(report.summary.total_cost_cents) }}</p>
+<p><strong>Average known purchase cost:</strong> {{ money(report.summary.average_cost_cents) }}</p>
+<p>{{ report.summary.known_cost_count }} assets with recorded costs; {{ report.summary.asset_count - report.summary.known_cost_count }} unknown. Unknown costs are excluded from the average.</p>
+</div>
+{% for group, title in [('category','By Category'),('status','By Lifecycle Status'),('location','By Location')] %}
+<h2>{{ title }}</h2>
+<div class="table-panel" tabindex="0" role="region" aria-label="{{ title }}"><table><thead><tr><th>Group</th><th>Assets</th><th>Known costs</th><th>Total purchase cost (USD)</th><th>Average (USD)</th></tr></thead><tbody>
+{% for r in report.groups[group] %}<tr><td>{{ r.label }}</td><td>{{ r.asset_count }}</td><td>{{ r.known_cost_count }}</td><td>{{ money(r.total_cost_cents) }}</td><td>{{ money(r.average_cost_cents) }}</td></tr>{% else %}<tr><td colspan="5">No matching assets.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endfor %}
+{% elif selected == 'assignments' %}
+<p>{{ report.current_count }} current · {{ report.closed_count }} closed assignments (filtered by issue date). {% if g.account.role == 'Admin' %}Includes history of soft-deleted assets.{% endif %}</p>
+<div class="table-panel" tabindex="0" role="region" aria-label="Assignment history"><table><thead><tr><th>ID</th><th>Asset</th><th>Person</th><th>Department</th><th>Issued</th><th>Returned</th><th>Reason</th><th>Issued by</th><th>Condition out</th><th>Condition in</th><th>Issue location</th></tr></thead><tbody>
+{% for r in report.assignments %}<tr><td>{{ r.assignment_id }}</td><td><a href="{{ url_for('asset_details_page', asset_id=r.asset_id) }}">{{ r.asset_name }}</a>{% if r.deleted_at %} (Deleted){% endif %}</td><td>{{ r.person_name }}</td><td>{{ r.department or '—' }}</td><td>{{ r.assigned_at }}</td><td>{{ r.returned_at or 'Current' }}</td><td>{{ r.end_reason or '—' }}</td><td>{{ r.issued_by }}</td><td>{{ r.condition_out or '—' }}</td><td>{{ r.condition_in or '—' }}</td><td>{{ r.assigned_location_name or '—' }}</td></tr>{% else %}<tr><td colspan="11">No matching assignments.</td></tr>{% endfor %}
+</tbody></table></div>
+{% elif selected == 'retired' %}
+<p>{{ report.assets|length }} retired assets.</p><div class="table-panel" tabindex="0" role="region" aria-label="Retired assets"><table><thead><tr><th>Asset</th><th>Tag</th><th>Retired</th><th>Total assignments</th><th>Open assignments</th><th>Deletion review</th></tr></thead><tbody>
+{% for r in report.assets %}<tr><td><a href="{{ url_for('asset_details_page', asset_id=r.asset_id) }}">{{ r.asset_name }}</a></td><td>{{ r.asset_tag }}</td><td>{{ r.retired_date }}</td><td>{{ r.history_count }}</td><td>{{ r.open_count }}</td><td>{{ 'Blocked: open assignment' if r.open_count else 'No open assignments' }}</td></tr>{% else %}<tr><td colspan="6">No matching retired assets.</td></tr>{% endfor %}</tbody></table></div>
+{% elif selected == 'warranty' %}
+<p>{{ report.assets|length }} matching warranty expirations.</p><div class="table-panel" tabindex="0" role="region" aria-label="Warranty expirations"><table><thead><tr><th>Asset</th><th>Tag</th><th>Manufacturer</th><th>Model</th><th>Warranty expiration</th></tr></thead><tbody>
+{% for r in report.assets %}<tr><td><a href="{{ url_for('asset_details_page', asset_id=r.asset_id) }}">{{ r.asset_name }}</a></td><td>{{ r.asset_tag }}</td><td>{{ r.manufacturer_name }}</td><td>{{ r.model_name }}</td><td>{{ r.warranty_expiration_date }}</td></tr>{% else %}<tr><td colspan="5">No matching warranty expirations.</td></tr>{% endfor %}</tbody></table></div>
+{% else %}
+<p>{{ report.failed_checks }} of {{ report.findings|length }} checks have findings. Counts are per check, not unique affected records. No credentials are displayed.</p>
+<div class="table-panel" tabindex="0" role="region" aria-label="Data quality"><table><thead><tr><th>Type</th><th>Table</th><th>Check</th><th>Findings</th><th>Result</th></tr></thead><tbody>
+{% for r in report.findings %}<tr><td>{{ r.kind }}</td><td>{{ r.table }}</td><td>{{ r.check }}</td><td>{{ r.count }}</td><td><span class="status-badge" data-status="{{ 'In Repair' if r.count else 'Active' }}">{{ 'Review' if r.count else 'Pass' }}</span></td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% endif %}
+{% endblock %}

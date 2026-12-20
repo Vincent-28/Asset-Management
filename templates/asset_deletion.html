@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Delete or Restore Asset{% endblock %}
+{% block page_class %}detail-page{% endblock %}
+{% block content %}
+{% if action == "delete" %}
+        <h1>Delete Asset</h1>
+    {% else %}
+        <h1>Restore Asset</h1>
+    {% endif %}
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">Back to Inventory</a>
+
+    <section class="record-details">
+    <h2>Asset Information</h2>
+
+    <p>Asset ID: {{ asset.asset_id }}</p>
+    <p>Asset Name: {{ asset.asset_name }}</p>
+    <p>Asset Tag: {{ asset.asset_tag }}</p>
+
+    <p>
+        Model:
+        {{ asset.manufacturer_name }}
+        {{ asset.model_name }}
+    </p>
+
+    <p>Location: {{ asset.location_name or 'None' }}</p>
+    <p>Status: {{ asset.status }}</p>
+    <p>Row Version: {{ asset.row_version }}</p>
+
+    <p>Affected assets: 1</p>
+
+    </section>
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="deletionForm"
+          data-action="{{ action }}"
+          data-version="{{ asset.row_version }}"
+          data-home-url="{{ url_for('asset_list_page') }}"
+          data-api-url="{{ url_for('api.asset_detail',
+                                  asset_id=asset.asset_id) }}">
+
+        <input type="hidden" id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        {% if action == "delete" %}
+
+            <p>
+                This asset will be hidden from the normal inventory.
+                Its assignment history will be preserved.
+            </p>
+
+            <p>
+                Type <strong>DELETE 1 ASSET</strong> to confirm.
+            </p>
+
+            <input aria-label="Type DELETE 1 ASSET to confirm" type="text"
+                   id="confirmation"
+                   autocomplete="off"
+                   required>
+
+            <button type="submit">Delete Asset</button>
+
+        {% else %}
+
+            <p>
+                This asset will be restored to the normal inventory.
+            </p>
+
+            <button type="submit">Restore Asset</button>
+
+        {% endif %}
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("deletionForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const action = form.dataset.action;
+
+            const data = {
+                row_version: Number(form.dataset.version)
+            };
+
+            let method;
+
+            if (action === "delete") {
+
+                const confirmation =
+                    document.getElementById("confirmation").value;
+
+                if (confirmation !== "DELETE 1 ASSET") {
+
+                    error.textContent =
+                        "Please type DELETE 1 ASSET exactly.";
+
+                    return;
+
+                }
+
+                data.confirmation = confirmation;
+
+                method = "DELETE";
+
+            } else {
+
+                if (!confirm("Restore this asset?")) {
+                    return;
+                }
+
+                data.restore = true;
+
+                method = "PATCH";
+
+            }
+
+            const button = form.querySelector("button");
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(form.dataset.apiUrl, {
+
+                    method: method,
+
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken":
+                            document.getElementById("csrf_token").value
+                    },
+
+                    body: JSON.stringify(data)
+
+                });
+
+                if (response.ok) {
+
+                    alert(
+                        action === "delete"
+                        ? "Asset deleted successfully!"
+                        : "Asset restored successfully!"
+                    );
+
+                    window.location.href = form.dataset.homeUrl;
+
+                } else {
+
+                    const result = await response.json();
+
+                    error.textContent =
+                        result.error || "Operation failed.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}

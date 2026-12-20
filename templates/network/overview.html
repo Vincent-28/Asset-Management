@@ -1,0 +1,52 @@
+{% extends 'network/base.html' %}
+{% block title %}Network Overview | IT Asset Management{% endblock %}
+{% block network_content %}
+<div class="page-heading">
+    <div><p class="eyebrow">NETWORKING WORKSPACE</p><h1>Your network, connected.</h1><p class="page-description">Follow every device, address, and cable from one place.</p></div>
+    <div class="network-actions"><a class="button button-secondary" href="{{ url_for('network.topology') }}">{{ icon('topology') }} View topology</a>{% if can_write %}<a class="button" href="{{ url_for('network.create', kind='devices') }}">{{ icon('plus') }} Add device</a>{% endif %}</div>
+</div>
+{% set counts = dashboard.get('counts', {}) %}
+<section class="summary-grid network-summary" aria-label="Network inventory summary">
+    {% for key, label, symbol, caption in [('devices', 'Network devices', 'network', 'Routers, switches, servers & endpoints'), ('interfaces', 'Interfaces', 'ports', 'Physical ports & virtual interfaces'), ('subnets', 'Subnets', 'subnet', 'IPv4 & IPv6 address spaces'), ('connections', 'Connections', 'topology', 'Documented physical links')] %}
+    <a class="summary-card" href="{{ url_for('network.records', kind=key) }}"><span class="summary-label">{{ label }} {{ icon(symbol) }}</span><strong class="summary-value">{{ counts.get(key, 0) }}</strong><span class="summary-caption">{{ caption }}</span></a>
+    {% endfor %}
+</section>
+{% if not counts.get('devices', 0) %}
+<section class="network-start" aria-labelledby="start-heading">
+    <div><span class="network-symbol">{{ icon('network') }}</span><h2 id="start-heading">Build a map of your environment</h2><p>Start with a device, give it interfaces, then document its addresses and connections. Link devices to your existing assets to keep inventory and networking together.</p></div>
+    <ol class="network-steps">
+        <li><span>01</span><div><a href="{{ url_for('network.create' if can_write else 'network.records', kind='devices') }}">Register your devices</a><p>Hostname, role, firmware, location, and rack position.</p></div></li>
+        <li><span>02</span><div><a href="{{ url_for('network.create' if can_write else 'network.records', kind='subnets') }}">Define your address space</a><p>VLANs, subnets, gateways, DNS, and DHCP ranges.</p></div></li>
+        <li><span>03</span><div><a href="{{ url_for('network.create' if can_write else 'network.records', kind='interfaces') }}">Connect the details</a><p>Interfaces, IP assignments, and cables between ports.</p></div></li>
+    </ol>
+</section>
+{% endif %}
+<div class="network-dashboard-columns">
+    <section class="dashboard-panel" aria-labelledby="address-heading">
+        <div class="panel-heading"><div><h2 id="address-heading">Address space</h2><p>Documented address use within each subnet.</p></div><a class="network-text-link" href="{{ url_for('network.records', kind='ip_addresses') }}">{{ counts.get('ip_addresses', 0) }} addresses →</a></div>
+        {% set utilization = dashboard.get('utilization', []) %}
+        {% if utilization %}<div class="network-subnet-list">{% for subnet in utilization %}
+            <a class="network-subnet" href="{{ url_for('network.detail', kind='subnets', record_id=subnet.id) }}"><div class="network-between"><strong>{{ subnet.label }}</strong><span>{{ '%.1f'|format(subnet.percent|default(0)) }}%</span></div><div class="network-between network-small"><span class="network-mono">{{ subnet.cidr }}</span><span>{{ subnet.used }} / {{ '{:,}'.format(subnet.capacity|int) }} usable</span></div><progress max="100" value="{{ subnet.percent|default(0) }}" aria-label="{{ subnet.label }} utilization">{{ subnet.percent|default(0) }}%</progress></a>
+        {% endfor %}</div>
+        {% else %}<div class="network-empty-inline">{{ icon('subnet') }}<p>No subnets recorded yet.</p><a href="{{ url_for('network.create' if can_write else 'network.records', kind='subnets') }}">{{ 'Add your first subnet' if can_write else 'View subnets' }} →</a></div>{% endif %}
+        <p class="panel-footnote">Utilization is based on your recorded assignments. It is not a live network scan.</p>
+    </section>
+    <section class="dashboard-panel" aria-labelledby="attention-heading">
+        <div class="panel-heading"><div><h2 id="attention-heading">Needs attention</h2><p>Documentation gaps worth a closer look.</p></div><span class="panel-total">{{ dashboard.get('issues', [])|length }}</span></div>
+        {% if dashboard.get('issues') %}<ul class="network-issues">{% for issue in dashboard.issues %}<li><span class="network-issue-dot" aria-hidden="true"></span><div>{% if issue.get('kind') and issue.get('id') %}<a href="{{ url_for('network.detail', kind=issue.kind, record_id=issue.id) }}">{{ issue.title }}</a>{% else %}<strong>{{ issue.title }}</strong>{% endif %}<p>{{ issue.message }}</p></div></li>{% endfor %}</ul>
+        {% else %}<div class="network-empty-inline"><span class="network-check" aria-hidden="true">✓</span><p>{{ 'No documentation issues found.' if counts.get('devices', 0) else 'Checks appear as your inventory grows.' }}</p></div>{% endif %}
+    </section>
+</div>
+<section class="network-directory" aria-labelledby="directory-heading">
+    <div class="section-heading"><div><h2 id="directory-heading">Explore your network</h2><p class="page-description">A home for the physical, logical, and operational details.</p></div></div>
+    <div class="network-category-grid">
+        {% set symbols = {'devices':'network', 'racks':'rack', 'vlans':'layers', 'subnets':'subnet', 'interfaces':'ports', 'ip_addresses':'address', 'connections':'topology', 'circuits':'circuit', 'wireless':'wifi', 'services':'services', 'firewall_rules':'shield', 'changes':'history'} %}
+        {% for key, entity in catalog.items() %}
+        <a class="network-category" href="{{ url_for('network.records', kind=key) }}"><div class="network-between"><span class="network-symbol">{{ icon(symbols.get(key, 'network')) }}</span><span class="network-category-count">{{ counts.get(key, 0) }}</span></div><h3>{{ entity.title }}</h3><p>{{ entity.description }}</p><span class="network-category-arrow" aria-hidden="true">↗</span></a>
+        {% endfor %}
+    </div>
+</section>
+{% if dashboard.get('recent_changes') %}
+<section class="dashboard-panel network-recent" aria-labelledby="recent-heading"><div class="panel-heading"><div><h2 id="recent-heading">Recent activity</h2><p>Recorded changes to the network inventory.</p></div></div><ol class="network-activity">{% for item in dashboard.recent_changes %}<li><span class="network-activity-mark" aria-hidden="true"></span><div><strong>{{ item.get('label') or item.get('title') or item.get('action') }}</strong><p>{{ item.get('action', '') }}{% if item.get('entity_kind') %} · {{ item.entity_kind|replace('_', ' ') }}{% endif %}{% if item.get('actor') %} · {{ item.actor }}{% endif %}</p></div><time>{{ item.get('created_at', '') }}</time></li>{% endfor %}</ol></section>
+{% endif %}
+{% endblock %}

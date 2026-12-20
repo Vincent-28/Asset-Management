@@ -1,0 +1,25 @@
+{% from '_icons.html' import icon %}
+{% set endpoint = request.endpoint or '' %}
+{% macro nav_item(target, label, symbol, active) %}
+<a class="side-nav-link" href="{{ url_for(target) }}" aria-label="{{ label }}" title="{{ label }}"{% if active %} aria-current="page"{% endif %}>
+    <span class="nav-label">{{ label }}</span>
+    {{ icon(symbol) }}
+</a>
+{% endmacro %}
+<aside class="navigation-column" id="navigation-column" aria-label="Site navigation">
+    <nav class="side-nav" aria-label="Main navigation">
+        <span class="nav-section-label">Workspace</span>
+        {{ nav_item('home', 'Dashboard', 'dashboard', endpoint == 'home') }}
+        {{ nav_item('asset_list_page', 'List of Assets', 'assets', endpoint in ['asset_list_page', 'asset_create_page', 'asset_edit_page', 'asset_details_page', 'asset_deletion_page']) }}
+        {{ nav_item('reports_page', 'Reports', 'reports', endpoint == 'reports_page') }}
+        {% if g.account.role == 'Admin' %}
+        <div class="nav-divider"></div>
+        <span class="nav-section-label">Administration</span>
+        {{ nav_item('locations_page', 'Manage Locations', 'locations', endpoint in ['locations_page', 'location_create_page', 'location_edit_page']) }}
+        {{ nav_item('models_page', 'Manage Product Models', 'models', endpoint in ['models_page', 'model_create_page', 'model_edit_page']) }}
+        {{ nav_item('people_page', 'Manage People', 'people', endpoint in ['people_page', 'person_create_page', 'person_edit_page']) }}
+        {{ nav_item('deleted_assets_page', 'View Deleted Assets', 'deleted', endpoint == 'deleted_assets_page') }}
+        {{ nav_item('accounts_page', 'Manage Accounts', 'accounts', endpoint in ['accounts_page', 'account_create_page', 'account_edit_page']) }}
+        {% endif %}
+    </nav>
+</aside>

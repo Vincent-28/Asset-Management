@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from '_icons.html' import icon %}
+{% block title %}List of Assets | IT Asset Management{% endblock %}
+{% block page_class %}inventory-page{% endblock %}
+{% block content %}
+    <div class="page-heading">
+        <div><p class="eyebrow">LIST OF ASSETS</p><h1>Asset Inventory</h1><p class="page-description">Browse your equipment or narrow the list with search criteria.</p></div>
+    {% if g.account.role in ['Admin', 'Technician'] %}
+
+    <a class="button" href="{{ url_for('asset_create_page') }}">{{ icon('plus') }} Add Asset</a>
+
+{% endif %}
+
+    </div>
+
+
+    <details class="search-criteria" id="search-criteria">
+    <summary>{{ icon('filter') }} Search Criteria {{ icon('chevron', 'icon criteria-chevron') }}</summary>
+    <form class="data-form" id="inventory-search" method="GET" action="{{ url_for('asset_list_page') }}" aria-label="Search inventory">
+        <div class="field field-wide">
+            <label for="q">Search inventory</label>
+            <input id="q" name="q" type="search" maxlength="200" value="{{ filters.q }}" placeholder="Name, asset tag, serial number, model or recipient">
+        </div>
+        {% for key, label, options in [('category', 'Category', categories), ('status', 'Lifecycle status', statuses)] %}
+        <div class="field">
+            <label for="{{ key }}">{{ label }}</label>
+            <select id="{{ key }}" name="{{ key }}"><option value="">All</option>
+                {% for option in options %}<option value="{{ option }}" {% if filters[key] == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endfor %}
+        <div class="field">
+            <label for="model_id">Product model</label>
+            <select id="model_id" name="model_id"><option value="">All models</option>
+                {% for model in models %}<option value="{{ model.model_id }}" {% if filters.model_id == model.model_id %}selected{% endif %}>{{ model.manufacturer_name }} {{ model.model_name }}{% if not model.is_active %} (Inactive){% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="location_id">Location</label>
+            <select id="location_id" name="location_id"><option value="">All locations</option>
+                {% for location in locations %}<option value="{{ location.location_id }}" {% if filters.location_id == location.location_id %}selected{% endif %}>{{ location.location_name }}{% if not location.is_active %} (Inactive){% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="person_id">Current recipient</label>
+            <select id="person_id" name="person_id"><option value="">All people</option>
+                {% for person in people %}<option value="{{ person.person_id }}" {% if filters.person_id == person.person_id %}selected{% endif %}>{{ person.first_name }} {{ person.last_name }}{% if not person.is_active %} (Inactive){% endif %}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="assignment">Assignment status</label>
+            <select id="assignment" name="assignment">
+                {% for value, label in [('', 'All'), ('assigned', 'Assigned'), ('unassigned', 'Unassigned')] %}<option value="{{ value }}" {% if filters.assignment == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="sort">Sort by</label>
+            <select id="sort" name="sort">
+                {% for value, label in [('asset_id','Asset ID'), ('asset_name','Asset name'), ('asset_tag','Asset tag'), ('manufacturer','Manufacturer'), ('model','Model'), ('category','Category'), ('location','Location'), ('status','Lifecycle status'), ('person','Current recipient')] %}<option value="{{ value }}" {% if filters.sort == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="direction">Sort order</label>
+            <select id="direction" name="direction"><option value="asc" {% if filters.direction == 'asc' %}selected{% endif %}>Ascending</option><option value="desc" {% if filters.direction == 'desc' %}selected{% endif %}>Descending</option></select>
+        </div>
+        <div class="field">
+            <label for="page_size">Results per page</label>
+            <select id="page_size" name="page_size">
+                {% for size in ([10,25,50,100] if filters.page_size in [10,25,50,100] else [filters.page_size,10,25,50,100]) %}<option value="{{ size }}" {% if filters.page_size == size %}selected{% endif %}>{{ size }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field field-wide">
+            <button type="submit">Search</button>
+            <a class="button button-secondary" href="{{ url_for('asset_list_page') }}">Clear filters</a>
+        </div>
+    </form>
+    </details>
+    {% if active_filters %}
+    <div class="active-filters" aria-label="Active search filters">
+        <span class="filter-caption">Filtered by</span>
+        {% for filter in active_filters %}
+        <span class="filter-chip" data-filter="{{ filter.key }}">
+            <span>{{ filter.label }}: <strong>{{ filter.value }}</strong></span>
+            <a href="{{ filter.remove_url }}" aria-label="Remove {{ filter.label }} filter: {{ filter.value }}" title="Remove {{ filter.label }} filter">{{ icon('close') }}</a>
+        </span>
+        {% endfor %}
+    </div>
+    {% endif %}
+    {% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
+    <div class="section-heading" style="margin-top: 18px;">
+        <p>{{ results.total }} matching asset{% if results.total != 1 %}s{% endif %} · Page {{ results.page }} of {{ results.pages }}</p>
+        {% if not error %}
+        <a class="button button-secondary" href="{{ url_for('api.export_assets', **filters) }}">Export CSV ({{ results.total }})</a>
+        {% endif %}
+    </div>
+
+    <div class="table-panel" role="region" aria-label="IT Asset Management table" tabindex="0">
+    <table>
+        <thead>
+            <tr>
+                <th>Asset ID</th>
+                <th>Asset Name</th>
+                <th>Asset Tag</th>
+                <th>Serial Number</th>
+                <th>Manufacturer</th>
+                <th>Model</th>
+                <th>Category</th>
+                <th>Location</th>
+                <th>Status</th>
+                <th>Current Recipient</th>
+                {% if g.account.role in ['Admin', 'Technician'] %}
+    <th>Actions</th>
+{% endif %}
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for asset in assets %}
+            <tr>
+                <td>{{ asset.asset_id }}</td>
+                <td><a href="{{ url_for('asset_details_page', asset_id=asset.asset_id) }}">
+    {{ asset.asset_name }}
+</a></td>
+                <td>{{ asset.asset_tag }}</td>
+                <td>{{ asset.serial_number }}</td>
+                <td>{{ asset.manufacturer_name }}</td>
+                <td>{{ asset.model_name }}</td>
+                <td>{{ asset.category }}</td>
+                <td>{{ asset.location_name or 'Unassigned' }}</td>
+                <td><span class="status-badge" data-status="{{ asset.status }}">{{ asset.status }}</span></td>
+                <td>{{ asset.current_person or 'Unassigned' }}</td>
+                {% if g.account.role in ['Admin', 'Technician'] %}
+
+    <td>
+        <a href="{{ url_for('asset_edit_page',
+                             asset_id=asset.asset_id) }}">
+            Edit
+        </a>
+
+<a class="danger-link" href="{{ url_for('asset_deletion_page',
+                     asset_id=asset.asset_id,
+                     action='delete') }}">
+    Delete
+</a>
+    </td>
+
+{% endif %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ 11 if g.account.role in ['Admin', 'Technician'] else 10 }}">No matching assets.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% if results.pages > 1 %}
+    <nav aria-label="Inventory pages" class="section-heading" style="margin-top: 18px;">
+        {% if results.page > 1 %}<a class="button button-secondary" href="{{ url_for('asset_list_page', **dict(filters, page=results.page-1)) }}">Previous</a>{% endif %}
+        <span>Page {{ results.page }} of {{ results.pages }}</span>
+        {% if results.page < results.pages %}<a class="button button-secondary" href="{{ url_for('asset_list_page', **dict(filters, page=results.page+1)) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+{% endblock %}

@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Person Management{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+{% if person %}
+        <h1>Edit Person</h1>
+    {% else %}
+        <h1>Add Person</h1>
+    {% endif %}
+
+    <a class="back-link" href="{{ url_for('people_page') }}">
+        Back to People
+    </a>
+
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="personForm"
+          data-method="{{ 'PATCH' if person else 'POST' }}"
+          data-api-url="{{ url_for(
+              'api.edit_person',
+              person_id=person.person_id
+          ) if person else url_for('api.add_person') }}"
+          data-home-url="{{ url_for('people_page') }}">
+
+        <input type="hidden"
+               id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="first_name">First Name:</label>
+        <input id="first_name" type="text"
+               name="first_name"
+               value="{{ person.first_name if person else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="last_name">Last Name:</label>
+        <input id="last_name" type="text"
+               name="last_name"
+               value="{{ person.last_name if person else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="email">Contact Email:</label>
+        <input id="email" type="email"
+               name="email"
+               value="{{ (person.email or '') if person else '' }}">
+        </div>
+
+        <div class="field">
+        <label for="phone">Phone Number:</label>
+        <input id="phone" type="text"
+               name="phone"
+               value="{{ (person.phone or '') if person else '' }}">
+        </div>
+
+        <div class="field">
+        <label for="department">Department:</label>
+        <input id="department" type="text"
+               name="department"
+               value="{{ (person.department or '') if person else '' }}">
+        </div>
+
+        <div class="field">
+        <label for="is_active">Status:</label>
+        <select id="is_active" name="is_active">
+
+            <option value="1"
+                {% if not person or person.is_active == 1 %}
+                    selected
+                {% endif %}>
+                Active
+            </option>
+
+            <option value="0"
+                {% if person and person.is_active == 0 %}
+                    selected
+                {% endif %}>
+                Inactive
+            </option>
+
+        </select>
+        </div>
+
+        <p>
+            Inactive people cannot receive new equipment.
+            Their existing assignment history is preserved.
+        </p>
+
+        <button type="submit">
+            Preview and Save
+        </button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("personForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.is_active = Number(data.is_active);
+
+            const preview = `
+Confirm Person Information
+
+First Name: ${data.first_name}
+Last Name: ${data.last_name}
+Email: ${data.email || "None"}
+Phone: ${data.phone || "None"}
+Department: ${data.department || "None"}
+Status: ${data.is_active === 1 ? "Active" : "Inactive"}
+
+Save this information?
+            `;
+
+            if (!confirm(preview)) {
+                return;
+            }
+
+            const button = form.querySelector("button");
+
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(
+                    form.dataset.apiUrl,
+                    {
+                        method: form.dataset.method,
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken":
+                                document.getElementById("csrf_token").value
+                        },
+
+                        body: JSON.stringify(data)
+                    }
+                );
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Person saved successfully!");
+
+                    window.location.href = form.dataset.homeUrl;
+
+                } else {
+
+                    error.textContent =
+                        result.error || "Unable to save person.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}

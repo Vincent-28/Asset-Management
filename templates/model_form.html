@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}Product Model Management{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+{% if model %}
+        <h1>Edit Product Model</h1>
+    {% else %}
+        <h1>Add Product Model</h1>
+    {% endif %}
+
+    <a class="back-link" href="{{ url_for('models_page') }}">
+        Back to Product Models
+    </a>
+
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="modelForm"
+          data-method="{{ 'PATCH' if model else 'POST' }}"
+          data-api-url="{{ url_for(
+              'api.edit_model',
+              model_id=model.model_id
+          ) if model else url_for('api.add_model') }}"
+          data-home-url="{{ url_for('models_page') }}">
+
+        <input type="hidden"
+               id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="manufacturer_name">Manufacturer:</label>
+        <input id="manufacturer_name" type="text"
+               name="manufacturer_name"
+               value="{{ model.manufacturer_name if model else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="model_name">Model Name:</label>
+        <input id="model_name" type="text"
+               name="model_name"
+               value="{{ model.model_name if model else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="category">Category:</label>
+        <select id="category" name="category" required>
+
+            <option value="">Select a category</option>
+
+            {% for category in categories %}
+
+            <option value="{{ category }}"
+                {% if model and model.category == category %}
+                    selected
+                {% endif %}>
+
+                {{ category }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field field-wide">
+        <label for="description">Description:</label>
+        <textarea id="description" name="description">{{ (model.description or '') if model else '' }}</textarea>
+        </div>
+
+        <div class="field">
+        <label for="is_active">Status:</label>
+        <select id="is_active" name="is_active">
+
+            <option value="1"
+                {% if not model or model.is_active == 1 %}
+                    selected
+                {% endif %}>
+                Active
+            </option>
+
+            <option value="0"
+                {% if model and model.is_active == 0 %}
+                    selected
+                {% endif %}>
+                Inactive
+            </option>
+
+        </select>
+        </div>
+
+        <p>
+            Inactive models cannot be selected for new assets.
+            Existing assets will retain their model information.
+        </p>
+
+        <button type="submit">
+            Preview and Save
+        </button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("modelForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.is_active = Number(data.is_active);
+
+            const preview = `
+Confirm Product Model Information
+
+Manufacturer: ${data.manufacturer_name}
+Model: ${data.model_name}
+Category: ${data.category}
+Description: ${data.description || "None"}
+Status: ${data.is_active === 1 ? "Active" : "Inactive"}
+
+Editing an existing model affects all assets referencing it.
+
+Save this information?
+            `;
+
+            if (!confirm(preview)) {
+                return;
+            }
+
+            const button = form.querySelector("button");
+
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(
+                    form.dataset.apiUrl,
+                    {
+                        method: form.dataset.method,
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken":
+                                document.getElementById("csrf_token").value
+                        },
+
+                        body: JSON.stringify(data)
+                    }
+                );
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Product model saved successfully!");
+
+                    window.location.href = form.dataset.homeUrl;
+
+                } else {
+
+                    error.textContent =
+                        result.error || "Unable to save model.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}

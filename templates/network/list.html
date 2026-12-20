@@ -1,0 +1,17 @@
+{% extends 'network/base.html' %}
+{% block title %}{{ spec.title }} | Network Inventory{% endblock %}
+{% block network_content %}
+<nav class="network-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('network.overview') }}">Networking</a><span aria-hidden="true">/</span><span>{{ spec.title }}</span></nav>
+<div class="page-heading"><div><p class="eyebrow">NETWORK INVENTORY</p><h1>{{ spec.title }}</h1><p class="page-description">{{ spec.description }}</p></div><div class="network-actions"><a class="button button-secondary" href="{{ url_for('network.export', kind=kind, **request.args.to_dict()) }}">{{ icon('download') }} Export CSV</a>{% if can_write %}<a class="button" href="{{ url_for('network.create', kind=kind) }}">{{ icon('plus') }} Add {{ spec.singular|lower }}</a>{% endif %}</div></div>
+<form class="network-search" method="GET" role="search">
+    <div class="network-search-main"><label for="network-q">Search {{ spec.title|lower }}</label><input id="network-q" type="search" name="q" value="{{ q or '' }}" placeholder="Search names and recorded details…"></div>
+    {% for field in spec.fields if field.name == 'status' and field.options %}<div><label for="network-status">Status</label><select id="network-status" name="status"><option value="">All statuses</option>{% for option in field.options %}<option value="{{ option }}"{% if request.args.get('status') == option %} selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>{% endfor %}
+    {% for key, value in request.args.items() if key not in ['q', 'status'] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <button type="submit">{{ icon('filter') }} Search</button>{% if request.args %}<a class="network-clear" href="{{ url_for('network.records', kind=kind) }}">Clear filters</a>{% endif %}
+</form>
+{% if error %}<div class="error-message" role="alert">{{ error }}</div>{% endif %}
+<div class="network-list-caption"><p><strong>{{ records|length }}</strong> {{ 'record' if records|length == 1 else 'records' }}{% if q %} matching <strong>“{{ q }}”</strong>{% endif %}</p><span>{{ 'Select a record to view its details and relationships.' if records else '' }}</span></div>
+{% if records %}{{ record_table(kind, spec, records) }}
+{% else %}<section class="network-empty"><span class="network-symbol">{{ icon('network') }}</span><h2>{{ 'No matching records' if request.args else 'No ' ~ spec.title|lower ~ ' yet' }}</h2><p>{{ 'Try a different search or clear your filters to see all records.' if request.args else spec.description }}</p>{% if request.args %}<a class="button button-secondary" href="{{ url_for('network.records', kind=kind) }}">Clear filters</a>{% elif can_write %}<a class="button" href="{{ url_for('network.create', kind=kind) }}">{{ icon('plus') }} Add {{ spec.singular|lower }}</a>{% endif %}</section>{% endif %}
+<details class="network-directory-picker"><summary>Browse other network records</summary><div class="network-mini-links">{% for key, entity in catalog.items() %}<a href="{{ url_for('network.records', kind=key) }}"{% if key == kind %} aria-current="page"{% endif %}>{{ entity.title }}</a>{% endfor %}</div></details>
+{% endblock %}

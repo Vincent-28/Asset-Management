@@ -1,0 +1,49 @@
+{% extends 'network/base.html' %}
+{% block title %}{{ 'Edit' if editing else 'Add' }} {{ spec.singular }} | Network Inventory{% endblock %}
+{% block network_content %}
+<nav class="network-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('network.overview') }}">Networking</a><span aria-hidden="true">/</span><a href="{{ url_for('network.records', kind=kind) }}">{{ spec.title }}</a><span aria-hidden="true">/</span><span>{{ 'Edit' if editing else 'Add' }}</span></nav>
+<div class="page-heading"><div><p class="eyebrow">{{ 'UPDATE RECORD' if editing else 'GROW YOUR NETWORK INVENTORY' }}</p><h1>{{ 'Edit' if editing else 'Add' }} {{ spec.singular|lower }}</h1><p class="page-description">{{ spec.description }}</p></div></div>
+{% if error %}<div class="error-message" role="alert" tabindex="-1" id="network-form-error"><strong>We couldn't save this record.</strong> {{ error }}</div>{% endif %}
+<div class="network-form-layout">
+<form method="POST" class="data-form network-form" id="network-record-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% if editing %}<input type="hidden" name="row_version" value="{{ record.get('row_version', '') }}">{% endif %}
+    <div class="network-form-heading field-wide"><h2>{{ spec.singular|capitalize }} details</h2><p>Fields marked <span aria-hidden="true">*</span> are required.</p></div>
+    {% for field in spec.fields %}
+    {% set value = record.get(field.name, field.get('default', '') if not editing else '') %}
+    <div class="field{% if field.type == 'textarea' %} field-wide{% endif %}">
+        <label for="field-{{ field.name }}">{{ field.label }}{% if field.required %} <span class="network-required" aria-hidden="true">*</span>{% endif %}</label>
+        {% if field.ref or field.options %}
+        <select id="field-{{ field.name }}" name="{{ field.name }}"{% if field.required %} required{% endif %}{% if field.help %} aria-describedby="help-{{ field.name }}"{% endif %}>
+            <option value="">{{ 'Select ' ~ field.label|lower if field.required else 'Not specified' }}</option>
+            {% if field.ref %}{% for option in choices.get(field.ref, []) %}<option value="{{ option.id }}"{% if value|string == option.id|string %} selected{% endif %}>{{ option.label }}</option>{% endfor %}
+            {% else %}{% for option in field.options %}<option value="{{ option }}"{% if value|string == option|string %} selected{% endif %}>{{ option }}</option>{% endfor %}{% endif %}
+        </select>
+        {% elif field.type == 'textarea' %}<textarea id="field-{{ field.name }}" name="{{ field.name }}" rows="4"{% if field.required %} required{% endif %}{% if field.help %} aria-describedby="help-{{ field.name }}"{% endif %}>{{ value if value is not none else '' }}</textarea>
+        {% elif field.type == 'checkbox' %}<select id="field-{{ field.name }}" name="{{ field.name }}"><option value="0"{% if not value %} selected{% endif %}>No</option><option value="1"{% if value %} selected{% endif %}>Yes</option></select>
+        {% else %}<input id="field-{{ field.name }}" name="{{ field.name }}" type="{{ field.type if field.type in ['text','number','date','datetime-local','url','email'] else 'text' }}" value="{{ (value|string|replace('Z', '')) if value is not none else '' }}"{% if field.required %} required{% endif %}{% if field.min is defined %} min="{{ field.min }}"{% endif %}{% if field.max is defined %} max="{{ field.max }}"{% endif %}{% if field.type == 'number' %} step="1"{% endif %}{% if field.type == 'datetime-local' %} step="1"{% endif %}{% if field.help %} aria-describedby="help-{{ field.name }}"{% endif %}{% if field.name in ['hostname','mac_address','address','cidr','management_ip','gateway','dns_name'] %} spellcheck="false" autocapitalize="none"{% endif %}>
+        {% endif %}
+        {% if field.help %}<p class="network-field-help" id="help-{{ field.name }}">{{ field.help }}</p>{% endif %}
+        {% if field.ref and not choices.get(field.ref) %}<p class="network-field-help">No {{ field.ref|replace('_',' ') }} available.{% if field.ref in catalog and can_write %} <a href="{{ url_for('network.create', kind=field.ref) }}" target="_blank" rel="noopener">Add {{ catalog[field.ref].singular|lower }} in a new tab ↗</a>{% endif %}</p>{% endif %}
+    </div>
+    {% endfor %}
+    <div class="network-form-footer field-wide"><button type="submit">{{ 'Save changes' if editing else 'Create ' ~ spec.singular|lower }}</button><a class="button button-secondary" href="{{ url_for('network.detail', kind=kind, record_id=record.id) if editing else url_for('network.records', kind=kind) }}">Cancel</a></div>
+</form>
+<aside class="network-form-aside" aria-label="Record guidance">
+    <div class="network-guide"><span class="network-symbol">{{ icon('network') }}</span><h2>Make the connections</h2>
+    {% if kind == 'devices' %}<p>Link an inventory asset to preserve its purchase, warranty, and assignment history.</p><p>Add interfaces after saving this device, then assign addresses and connect its ports.</p>
+    {% elif kind == 'interfaces' %}<p>Use the port name shown on the device, such as <span class="network-mono">Gi1/0/24</span> or <span class="network-mono">eth0</span>.</p><p>An access port carries one VLAN. A trunk can carry multiple tagged VLANs alongside its native VLAN.</p>
+    {% elif kind == 'subnets' %}<p>Record the network prefix, default gateway, and DHCP range together so each address can be checked against its subnet.</p><p>IPv4 and IPv6 are supported. You can add individual address allocations after saving.</p>
+    {% elif kind == 'ip_addresses' %}<p>Choose the subnet that contains this address. Link an interface to trace the allocation back to its device.</p><p>Use Reserved for planned allocations and Deprecated for retired addresses.</p>
+    {% elif kind == 'connections' %}<p>Select the exact interface at each end so you can trace the connection later in the topology view.</p><p>Use the label printed on the cable, and include patch panel or wall jack references where useful.</p>
+    {% elif kind == 'firewall_rules' %}<p>Describe the intended traffic and the reason the rule exists. Add an owner and review date to keep it accountable.</p><p>These records document your rules; saving one does not configure a firewall.</p>
+    {% elif kind == 'wireless' %}<p>Connect the SSID to its VLAN and controller or access point to keep radio settings and segmentation together.</p><p>Record the security mode here. Keep passwords in your password manager.</p>
+    {% elif kind == 'changes' %}<p>Capture the impact, implementation, rollback plan, and verification steps before a change window.</p><p>Update the completion date and results when the work is finished.</p>
+    {% elif kind == 'dns_records' %}<p>Keep record names, values, TTLs, and the related device together for easier DNS reviews.</p><p>These are documentation records; saving does not publish a DNS change.</p>
+    {% elif kind == 'racks' %}<p>Use a recognizable cabinet label and room or closet reference.</p><p>Assign devices to this rack with their starting unit and occupied height to track capacity.</p>
+    {% else %}<p>Use recognizable names and link related records wherever possible.</p><p>Include the owner and a short description so future maintenance starts with the right context.</p>{% endif %}
+    </div>
+    <a class="network-aside-link" href="{{ url_for('network.records', kind=kind) }}">Browse {{ spec.title|lower }} <span aria-hidden="true">→</span></a>
+</aside>
+</div>
+{% endblock %}

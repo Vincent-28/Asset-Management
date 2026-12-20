@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% from 'network/macros.html' import field_value, record_table with context %}
+{% block page_class %}network-page{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/network.css', v=1) }}">
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% for category, message in messages %}<div class="network-notice {{ 'error-message' if category == 'error' else '' }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>{% endfor %}
+{% endwith %}
+{% block network_content %}{% endblock %}
+{% endblock %}

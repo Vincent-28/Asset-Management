@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}{{ asset.asset_name }} | IT Asset Management{% endblock %}
+{% block page_class %}detail-page{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('asset_list_page') }}">Back to Inventory</a>
+<h1>{{ asset.asset_name }}</h1>
+<span class="record-meta">Asset ID: {{ asset.asset_id }}</span>
+<span class="record-meta">{{ asset.asset_tag }}</span>
+<section class="record-details">
+    <h2>Asset Details</h2>
+    <p><strong>Serial Number:</strong> {{ asset.serial_number or 'None' }}</p>
+    <p><strong>Manufacturer and Model:</strong> {{ asset.manufacturer_name }} {{ asset.model_name }}</p>
+    <p><strong>Category:</strong> {{ asset.category }}</p>
+    <p><strong>Location:</strong> {{ asset.location_name or 'Unassigned' }}</p>
+    <p><strong>Lifecycle Status:</strong> <span class="status-badge" data-status="{{ asset.status }}">{{ asset.status }}</span></p>
+    {% if asset.deleted_at %}<p><strong>Deleted:</strong> {{ asset.deleted_at }}</p>{% endif %}
+    <p><strong>Purchase Date:</strong> {{ asset.purchase_date or 'None' }}</p>
+    <p><strong>Purchase Cost:</strong> {{ ('$%.2f' | format(asset.purchase_cost_cents / 100)) if asset.purchase_cost_cents is not none else 'None' }}</p>
+    <p><strong>Warranty Expiration:</strong> {{ asset.warranty_expiration_date or 'None' }}</p>
+    <p><strong>Retirement Date:</strong> {{ asset.retired_date or 'None' }}</p>
+    <p><strong>Notes:</strong> {{ asset.notes or 'None' }}</p>
+</section>
+<section class="record-details">
+    <h2>Current Assignment</h2>
+    {% if current %}
+        <p><span class="status-badge" data-status="Assigned">Assigned</span></p>
+        <p><strong>Assigned to:</strong> {{ current.first_name }} {{ current.last_name }}</p>
+        <p><strong>Department:</strong> {{ current.department or 'None' }}</p>
+        <p><strong>Assigned at (UTC):</strong> {{ current.assigned_at }}</p>
+        <p><strong>Issue location:</strong> {{ current.assigned_location_name or 'None' }}</p>
+        <p><strong>Condition on issue:</strong> {{ current.condition_out or 'None' }}</p>
+    {% else %}
+        <p>Not currently assigned.</p>
+    {% endif %}
+</section>
+<p id="error" class="error-message" role="alert"></p>
+{% if can_write and current %}
+    <h2>Return Asset</h2>
+    <form class="data-form" id="assignmentForm" data-method="PATCH" data-url="{{ url_for('api.edit_assignment', assignment_id=current.assignment_id) }}">
+        <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="end_reason">End Reason</label>
+            <select id="end_reason" name="end_reason" required>
+                {% for reason in reasons %}<option value="{{ reason }}">{{ reason }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="returned_at">Return Date and Time (UTC, optional)</label>
+            <input id="returned_at" type="datetime-local" name="returned_at" step="60">
+        </div>
+        <div class="field field-wide">
+            <label for="condition_in">Condition on Return</label>
+            <input id="condition_in" name="condition_in">
+        </div>
+        <p>Leave the return date blank to use the current time. Closing an assignment does not automatically change the asset's lifecycle status.</p>
+        <button type="submit">Preview and Return</button>
+    </form>
+{% elif can_write and asset.status == 'Active' %}
+    <h2>Assign Asset</h2>
+    <form class="data-form" id="assignmentForm" data-method="POST" data-url="{{ url_for('api.add_assignment') }}" data-asset-id="{{ asset.asset_id }}">
+        <input type="hidden" id="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="person_id">Person</label>
+            <select id="person_id" name="person_id" required>
+                <option value="">Select a person</option>
+                {% for person in people %}
+                    <option value="{{ person.person_id }}">{{ person.first_name }} {{ person.last_name }} — {{ person.department or 'No department' }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="assigned_location_id">Issue Location</label>
+            <select id="assigned_location_id" name="assigned_location_id">
+                <option value="">None</option>
+                {% for location in locations %}
+                    <option value="{{ location.location_id }}" {% if asset.location_id == location.location_id %}selected{% endif %}>{{ location.location_name }} ({{ location.location_code }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="field field-wide">
+            <label for="condition_out">Condition on Issue</label>
+            <input id="condition_out" name="condition_out">
+        </div>
+        <div class="field field-wide">
+            <label for="notes">Notes</label>
+            <textarea id="notes" name="notes"></textarea>
+        </div>
+        <p>Only active people can receive equipment. The assignment time and issuing account are recorded automatically.</p>
+        <button type="submit">Preview and Assign</button>
+    </form>
+{% elif can_write %}
+    <p class="empty-state">Only Active assets can be assigned.</p>
+{% endif %}
+<h2>Assignment History</h2>
+{% if history %}
+    <div class="table-panel" role="region" aria-label="Assignment history" tabindex="0">
+        <table>
+            <thead><tr>
+                <th>ID</th><th>Person</th><th>Assigned At (UTC)</th><th>Issued By</th><th>Issue Location</th><th>Condition Out</th>
+                <th>Returned At (UTC)</th><th>End Reason</th><th>Condition In</th><th>Notes</th>
+            </tr></thead>
+            <tbody>
+                {% for row in history %}
+                    <tr>
+                        <td>{{ row.assignment_id }}</td><td>{{ row.first_name }} {{ row.last_name }}</td>
+                        <td>{{ row.assigned_at }}</td><td>{{ row.issued_by }}</td><td>{{ row.assigned_location_name or '—' }}</td><td>{{ row.condition_out or '—' }}</td>
+                        <td>{% if row.returned_at %}{{ row.returned_at }}{% else %}<span class="status-badge" data-status="Assigned">Current</span>{% endif %}</td>
+                        <td>{{ row.end_reason or '—' }}</td><td>{{ row.condition_in or '—' }}</td><td>{{ row.notes or '—' }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+{% else %}
+    <p class="empty-state">No assignment history.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        const form = document.getElementById('assignmentForm');
+        if (form) {
+            form.addEventListener('submit', async function(event) {
+                event.preventDefault();
+                const error = document.getElementById('error');
+                error.textContent = '';
+                const data = Object.fromEntries(new FormData(form).entries());
+                let preview;
+                if (form.dataset.method === 'POST') {
+                    const person = form.elements.person_id.selectedOptions[0].text;
+                    const location = form.elements.assigned_location_id.selectedOptions[0].text;
+                    data.asset_id = Number(form.dataset.assetId);
+                    data.person_id = Number(data.person_id);
+                    data.assigned_location_id = data.assigned_location_id ? Number(data.assigned_location_id) : null;
+                    preview = `Assign this asset to ${person}?\nLocation: ${location}\nCondition: ${data.condition_out || 'None'}\nNotes: ${data.notes || 'None'}`;
+                } else {
+                    data.returned_at = data.returned_at ? data.returned_at + ':00Z' : null;
+                    preview = `Close this assignment?\nReason: ${data.end_reason}\nCondition: ${data.condition_in || 'None'}\nReturn time (UTC): ${data.returned_at || 'Now'}`;
+                }
+                if (!confirm(preview)) return;
+                const button = form.querySelector('button');
+                button.disabled = true;
+                try {
+                    const response = await fetch(form.dataset.url, {
+                        method: form.dataset.method,
+                        headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.getElementById('csrf_token').value},
+                        body: JSON.stringify(data)
+                    });
+                    const result = await response.json();
+                    if (response.ok) {
+                        alert(result.message);
+                        window.location.reload();
+                    } else {
+                        error.textContent = result.error || 'Unable to save assignment.';
+                        error.scrollIntoView({block: 'nearest'});
+                    }
+                } catch (err) {
+                    error.textContent = 'Unable to complete request. Refresh and try again.';
+                    error.scrollIntoView({block: 'nearest'});
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+    </script>
+{% endblock %}

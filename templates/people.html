@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}People Management{% endblock %}
+{% block page_class %}list-page{% endblock %}
+{% block content %}
+<h1>People Management</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">
+        Back to Inventory
+    </a>
+
+    <a class="button" href="{{ url_for('person_create_page') }}">
+        Add Person
+    </a>
+
+    <div class="table-panel" role="region" aria-label="People Management table" tabindex="0">
+    <table>
+
+        <thead>
+            <tr>
+                <th>Person ID</th>
+                <th>First Name</th>
+                <th>Last Name</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Department</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            {% for person in people %}
+
+            <tr>
+
+                <td>{{ person.person_id }}</td>
+                <td>{{ person.first_name }}</td>
+                <td>{{ person.last_name }}</td>
+                <td>{{ person.email or '' }}</td>
+                <td>{{ person.phone or '' }}</td>
+                <td>{{ person.department or '' }}</td>
+
+                <td>
+                    <span class="status-badge" data-status="{{ 'Active' if person.is_active else 'Inactive' }}">{% if person.is_active %}
+                        Active
+                    {% else %}
+                        Inactive
+                    {% endif %}</span>
+                </td>
+
+                <td>
+
+                    <a href="{{ url_for(
+                        'person_edit_page',
+                        person_id=person.person_id
+                    ) }}">
+                        Edit
+                    </a>
+
+                </td>
+
+            </tr>
+
+            {% endfor %}
+
+        </tbody>
+
+    </table>
+    </div>
+{% endblock %}

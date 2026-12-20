@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Login - IT Asset Management{% endblock %}
+{% block page_class %}login-page{% endblock %}
+{% block content %}
+<h1>IT Asset Management System</h1>
+
+    <h2>Sign In</h2>
+
+    {% if error %}
+        <p class="error-message" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <form class="data-form" method="POST" action="{{ url_for('auth.login') }}">
+
+        <input type="hidden" name="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="email">Email:</label>
+        <input id="email" type="email" name="email" required>
+        </div>
+
+        <div class="field">
+        <label for="password">Password:</label>
+        <input id="password" type="password" name="password" required>
+        </div>
+
+        <button type="submit">Sign In</button>
+
+    </form>
+{% endblock %}

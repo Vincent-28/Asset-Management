@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block title %}Dashboard | IT Asset Management{% endblock %}
+{% block page_class %}dashboard-page{% endblock %}
+{% block content %}
+<div class="page-heading">
+    <div><p class="eyebrow">YOUR INVENTORY AT A GLANCE</p><h1>Dashboard</h1><p class="page-description">A live overview of your equipment, assignments, and device mix.</p></div>
+    {% if g.account.role in ['Admin', 'Technician'] %}
+    <a class="button" href="{{ url_for('asset_create_page') }}">{{ icon('plus') }} Add Asset</a>
+    {% endif %}
+</div>
+{% set summary = report.summary %}
+<section class="summary-grid" aria-label="Inventory summary">
+    <a class="summary-card" href="{{ url_for('asset_list_page') }}">
+        <span class="summary-label">Total devices {{ icon('assets') }}</span>
+        <strong class="summary-value">{{ summary.asset_count }}</strong>
+        <span class="summary-caption">Across all device categories</span>
+    </a>
+    <a class="summary-card" href="{{ url_for('asset_list_page', assignment='assigned') }}">
+        <span class="summary-label">Assigned {{ icon('people') }}</span>
+        <strong class="summary-value">{{ summary.assigned_count }}</strong>
+        <span class="summary-caption">Currently issued to people</span>
+    </a>
+    <a class="summary-card" href="{{ url_for('asset_list_page', assignment='unassigned') }}">
+        <span class="summary-label">Unassigned {{ icon('models') }}</span>
+        <strong class="summary-value">{{ summary.unassigned_count }}</strong>
+        <span class="summary-caption">Without a current assignment</span>
+    </a>
+    <div class="summary-card">
+        <span class="summary-label">Recorded purchase cost {{ icon('reports') }}</span>
+        <strong class="summary-value summary-money">{% if summary.total_cost_cents is none %}&mdash;{% else %}${{ '{:,.2f}'.format(summary.total_cost_cents / 100) }}{% endif %}</strong>
+        <span class="summary-caption">{{ summary.known_cost_count }} of {{ summary.asset_count }} devices with recorded costs</span>
+    </div>
+</section>
+<div class="dashboard-grid">
+    <section class="dashboard-panel" aria-labelledby="device-mix-title">
+        <div class="panel-heading"><div><h2 id="device-mix-title">Devices by category</h2><p>Every device in your inventory, grouped by type.</p></div><span class="panel-total">{{ summary.asset_count }} total</span></div>
+        {% if summary.asset_count %}
+        <div class="device-chart-layout">
+            <div class="pie-chart" role="img" aria-label="Device categories: {% for segment in segments %}{{ segment.label }} {{ segment.asset_count }} ({{ '%.1f'|format(segment.percent) }} percent){% if not loop.last %}, {% endif %}{% endfor %}" style="background: conic-gradient({{ pie_gradient }});"></div>
+            <ul class="chart-legend" aria-label="Device category counts">
+                {% for segment in segments %}
+                <li><a href="{{ url_for('asset_list_page', category=segment.label) }}">
+                    <span class="legend-label"><span class="legend-dot" style="background: {{ segment.color }};"></span>{{ segment.label }}</span>
+                    <strong>{{ segment.asset_count }}</strong><span class="legend-percent">{{ '%.1f'|format(segment.percent) }}%</span>
+                </a></li>
+                {% endfor %}
+            </ul>
+        </div>
+        <p class="panel-footnote">Select a category to see its assets.</p>
+        {% else %}
+        <div class="empty-chart"><div class="pie-chart pie-chart-empty" aria-hidden="true"></div><p>No devices yet. Add an asset to start your inventory.</p></div>
+        {% endif %}
+    </section>
+    <section class="dashboard-panel" aria-labelledby="lifecycle-title">
+        <div class="panel-heading"><div><h2 id="lifecycle-title">Device lifecycle</h2><p>Current status across your inventory.</p></div></div>
+        <ul class="lifecycle-list">
+            {% for group in report.groups.status %}
+            <li><a href="{{ url_for('asset_list_page', status=group.label) }}"><span class="status-badge" data-status="{{ group.label }}">{{ group.label }}</span><strong>{{ group.asset_count }}</strong>{{ icon('chevron') }}</a></li>
+            {% else %}<li class="muted">No status data to display.</li>{% endfor %}
+        </ul>
+        <a class="panel-action" href="{{ url_for('reports_page') }}">Run a detailed report {{ icon('chevron') }}</a>
+    </section>
+</div>
+{% endblock %}

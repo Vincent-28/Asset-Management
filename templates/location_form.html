@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block title %}Location Management{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+{% if location %}
+        <h1>Edit Location</h1>
+    {% else %}
+        <h1>Add Location</h1>
+    {% endif %}
+
+    <a class="back-link" href="{{ url_for('locations_page') }}">
+        Back to Locations
+    </a>
+
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="locationForm"
+          data-method="{{ 'PATCH' if location else 'POST' }}"
+          data-api-url="{{ url_for(
+              'api.edit_location',
+              location_id=location.location_id
+          ) if location else url_for('api.add_location') }}"
+          data-home-url="{{ url_for('locations_page') }}">
+
+        <input type="hidden"
+               id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <div class="field">
+        <label for="location_name">Location Name:</label>
+        <input id="location_name" type="text"
+               name="location_name"
+               value="{{ location.location_name if location else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="location_code">Location Code:</label>
+        <input id="location_code" type="text"
+               name="location_code"
+               value="{{ location.location_code if location else '' }}"
+               required>
+        </div>
+
+        <div class="field">
+        <label for="location_type">Location Type:</label>
+        <select id="location_type" name="location_type" required>
+
+            <option value="">Select a type</option>
+
+            {% for type in location_types %}
+
+            <option value="{{ type }}"
+                {% if location and location.location_type == type %}
+                    selected
+                {% endif %}>
+
+                {{ type }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="is_active">Status:</label>
+        <select id="is_active" name="is_active">
+
+            <option value="1"
+                {% if not location or location.is_active == 1 %}
+                    selected
+                {% endif %}>
+                Active
+            </option>
+
+            <option value="0"
+                {% if location and location.is_active == 0 %}
+                    selected
+                {% endif %}>
+                Inactive
+            </option>
+
+        </select>
+        </div>
+
+        <p>
+            Inactive locations cannot be newly selected for assets.
+            Existing records will be preserved.
+        </p>
+
+        <button type="submit">
+            Preview and Save
+        </button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("locationForm");
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.is_active = Number(data.is_active);
+
+            const preview = `
+Confirm Location Information
+
+Name: ${data.location_name}
+Code: ${data.location_code.toUpperCase()}
+Type: ${data.location_type}
+Status: ${data.is_active === 1 ? "Active" : "Inactive"}
+
+Save this information?
+            `;
+
+            if (!confirm(preview)) {
+                return;
+            }
+
+            const button = form.querySelector("button");
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(
+                    form.dataset.apiUrl,
+                    {
+                        method: form.dataset.method,
+
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken":
+                                document.getElementById("csrf_token").value
+                        },
+
+                        body: JSON.stringify(data)
+                    }
+                );
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Location saved successfully!");
+
+                    window.location.href = form.dataset.homeUrl;
+
+                } else {
+
+                    error.textContent =
+                        result.error || "Unable to save location.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}

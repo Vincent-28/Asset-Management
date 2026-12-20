@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% block title %}Edit Asset{% endblock %}
+{% block page_class %}form-page{% endblock %}
+{% block content %}
+<h1>Edit Asset: {{ asset.asset_name }}</h1>
+
+    <a class="back-link" href="{{ url_for('asset_list_page') }}">Back to Inventory</a>
+    <div class="record-metadata">
+
+    <p class="record-meta">Asset ID: {{ asset.asset_id }}</p>
+    <p class="record-meta">Row Version: {{ asset.row_version }}</p>
+
+    </div>
+    <p id="error" class="error-message" role="alert"></p>
+
+    <form class="data-form" id="editForm"
+          data-original='{{ asset | tojson }}'
+          data-api-url="{{ url_for('api.edit_asset', asset_id=asset.asset_id) }}"
+          data-home-url="{{ url_for('asset_list_page') }}">
+
+        <input type="hidden" id="csrf_token"
+               value="{{ csrf_token() }}">
+
+        <input type="hidden" name="row_version"
+               value="{{ asset.row_version }}">
+
+        <div class="field">
+        <label for="asset_name">Asset Name:</label>
+        <input id="asset_name" type="text" name="asset_name"
+               value="{{ asset.asset_name }}" required>
+        </div>
+
+        <div class="field">
+        <label for="asset_tag">Asset Tag:</label>
+        <input id="asset_tag" type="text" name="asset_tag"
+               value="{{ asset.asset_tag }}" required>
+        </div>
+
+        <div class="field">
+        <label for="serial_number">Serial Number:</label>
+        <input id="serial_number" type="text" name="serial_number"
+               value="{{ asset.serial_number or '' }}">
+        </div>
+
+        <div class="field">
+        <label for="model_id">Product Model:</label>
+        <select id="model_id" name="model_id" required>
+
+            {% if asset.model_id not in
+                  (models | map(attribute='model_id') | list) %}
+
+            <option value="{{ asset.model_id }}" selected>
+                {{ asset.manufacturer_name }}
+                {{ asset.model_name }} (Inactive)
+            </option>
+
+            {% endif %}
+
+            {% for model in models %}
+
+            <option value="{{ model.model_id }}"
+                {% if model.model_id == asset.model_id %}
+                    selected
+                {% endif %}>
+
+                {{ model.manufacturer_name }}
+                {{ model.model_name }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="location_id">Location:</label>
+        <select id="location_id" name="location_id">
+
+            <option value="">No location</option>
+
+            {% if asset.location_id is not none and
+                  asset.location_id not in
+                  (locations | map(attribute='location_id') | list) %}
+
+            <option value="{{ asset.location_id }}" selected>
+                {{ asset.location_name }} (Inactive)
+            </option>
+
+            {% endif %}
+
+            {% for location in locations %}
+
+            <option value="{{ location.location_id }}"
+                {% if location.location_id == asset.location_id %}
+                    selected
+                {% endif %}>
+
+                {{ location.location_name }}
+                ({{ location.location_code }})
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="status">Status:</label>
+        <select id="status" name="status" required>
+
+            {% for status in statuses %}
+
+            <option value="{{ status }}"
+                {% if status == asset.status %}
+                    selected
+                {% endif %}>
+
+                {{ status }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+        </div>
+
+        <div class="field">
+        <label for="purchase_date">Purchase Date:</label>
+        <input id="purchase_date" type="date" name="purchase_date"
+               value="{{ asset.purchase_date or '' }}">
+        </div>
+
+        <div class="field">
+        <label for="purchase_cost_cents">Purchase Cost (USD cents):</label>
+        <input id="purchase_cost_cents" type="number"
+               name="purchase_cost_cents"
+               min="0"
+               max="9007199254740991"
+               step="1"
+               value="{{ asset.purchase_cost_cents
+                        if asset.purchase_cost_cents is not none
+                        else '' }}">
+        </div>
+
+        <div class="field">
+        <label for="warranty_expiration_date">Warranty Expiration:</label>
+        <input id="warranty_expiration_date" type="date"
+               name="warranty_expiration_date"
+               value="{{ asset.warranty_expiration_date or '' }}">
+        </div>
+
+        <div class="field">
+        <label for="retired_date">Retirement Date:</label>
+        <input id="retired_date" type="date"
+               name="retired_date"
+               value="{{ asset.retired_date or '' }}">
+        </div>
+
+        <div class="field field-wide">
+        <label for="notes">Notes:</label>
+        <textarea id="notes" name="notes">{{ asset.notes or '' }}</textarea>
+        </div>
+
+        <button type="submit">Preview and Save Changes</button>
+
+    </form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+
+        const form = document.getElementById("editForm");
+
+        const original = JSON.parse(form.dataset.original);
+
+        const apiUrl = form.dataset.apiUrl;
+
+        const homeUrl = form.dataset.homeUrl;
+
+        form.addEventListener("submit", async function(event) {
+
+            event.preventDefault();
+
+            const error = document.getElementById("error");
+            error.textContent = "";
+
+            const data = Object.fromEntries(
+                new FormData(form).entries()
+            );
+
+            data.row_version = Number(data.row_version);
+
+            data.model_id = Number(data.model_id);
+
+            data.location_id = data.location_id
+                ? Number(data.location_id)
+                : null;
+
+            data.purchase_cost_cents =
+                data.purchase_cost_cents !== ""
+                ? Number(data.purchase_cost_cents)
+                : null;
+
+            const changes = {
+                row_version: data.row_version
+            };
+
+            const preview = [];
+
+            for (const key of Object.keys(data)) {
+
+                if (key === "row_version") {
+                    continue;
+                }
+
+                const oldValue = original[key] ?? "";
+                const newValue = data[key] ?? "";
+
+                if (oldValue !== newValue) {
+
+                    changes[key] = data[key];
+
+                    let before = oldValue;
+                    let after = newValue;
+
+                    if (key === "location_id") {
+
+                        before = original.location_name || "None";
+
+                        const select = form.elements.location_id;
+
+                        after = select.options[
+                            select.selectedIndex
+                        ].text.trim();
+
+                    }
+
+                    if (key === "model_id") {
+
+                        before = original.manufacturer_name
+                            + " " + original.model_name;
+
+                        const select = form.elements.model_id;
+
+                        after = select.options[
+                            select.selectedIndex
+                        ].text.trim();
+
+                    }
+
+                    preview.push(
+                        `${key}: ${before} → ${after}`
+                    );
+
+                }
+
+            }
+
+            if (preview.length === 0) {
+
+                error.textContent = "No changes were made.";
+                return;
+
+            }
+
+            if (!confirm(
+                "Confirm Asset Changes\n\n"
+                + preview.join("\n")
+                + "\n\nSave these changes?"
+            )) {
+
+                return;
+
+            }
+
+            const button = form.querySelector("button");
+
+            button.disabled = true;
+
+            try {
+
+                const response = await fetch(apiUrl, {
+
+                    method: "PATCH",
+
+                    headers: {
+
+                        "Content-Type": "application/json",
+
+                        "X-CSRFToken":
+                            document.getElementById("csrf_token").value
+
+                    },
+
+                    body: JSON.stringify(changes)
+
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+
+                    alert("Asset updated successfully!");
+
+                    window.location.href = homeUrl;
+
+                } else {
+
+                    error.textContent =
+                        result.error || "Unable to update asset.";
+
+                }
+
+            } catch (err) {
+
+                console.error(err);
+
+                error.textContent = "Unable to complete request.";
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        });
+
+    </script>
+{% endblock %}
